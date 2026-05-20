@@ -603,16 +603,19 @@
   <footer>
     <div class="container">
       <p>
-        Code: <code>~700 LOC</code> across <code>model.py</code>,
+        Code on GitHub: <a href="https://github.com/prismindanalytics/fast-follow-elimination-model" target="_blank" rel="noopener">prismindanalytics/fast-follow-elimination-model</a> · MIT license.
+      </p>
+      <p>
+        Total ~700 LOC across <code>model.py</code>,
         <code>architectures.py</code>, <code>experiments.py</code>,
         <code>viz.py</code>, <code>main.py</code>. Python 3.11+, numpy /
         scipy / matplotlib only. Reproducible from seed
         <code class="mono">20260519</code>.
       </p>
       <p>
-        Run locally: <code>python main.py --experiment all</code> (~80s),
+        Run locally: <code>python main.py --experiment all</code> (~110s),
         then <code>python main.py --self-test</code> to verify model
-        invariants (lambda=0 → zero cost, zero-seed-zero-importation stays
+        invariants (λ=0 → zero cost, zero-seed-zero-importation stays
         at zero, perfect surveillance eliminates 100%).
       </p>
       <p style="margin-top: 20px;">
