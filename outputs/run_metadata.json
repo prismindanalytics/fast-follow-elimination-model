@@ -1,0 +1,8 @@
+{
+  "seed": 20260519,
+  "grid": 10,
+  "reps_phase": 25,
+  "reps_big": 150,
+  "reps_medium": 80,
+  "reps_small": 40
+}

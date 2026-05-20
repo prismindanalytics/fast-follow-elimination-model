@@ -1,0 +1,31 @@
+{
+  "sweep": [
+    {
+      "importation_rate": 0.0001,
+      "p_elim_yr3": 1.0,
+      "mean_cases": 45.48
+    },
+    {
+      "importation_rate": 0.0003,
+      "p_elim_yr3": 1.0,
+      "mean_cases": 127.48
+    },
+    {
+      "importation_rate": 0.001,
+      "p_elim_yr3": 0.82,
+      "mean_cases": 405.86
+    },
+    {
+      "importation_rate": 0.003,
+      "p_elim_yr3": 0.0,
+      "mean_cases": 1212.16
+    },
+    {
+      "importation_rate": 0.01,
+      "p_elim_yr3": 0.0,
+      "mean_cases": 3898.02
+    }
+  ],
+  "selected_importation": 0.001,
+  "selected_target_rate": 0.001
+}

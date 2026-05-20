@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fast-Follow Elimination Model — top-down vs bottom-up</title>
+  <meta name="description" content="A small stochastic metapopulation model testing whether response latency and targeting precision dominate over peripheral signal sensitivity in malaria elimination.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --color-bu: #d95f02;
+      --color-td: #1b9e77;
+      --color-hy: #7570b3;
+      --text: #1a1a1a;
+      --muted: #5e6470;
+      --line: #e5e7eb;
+      --bg: #fafafa;
+      --bg-card: #ffffff;
+      --accent: #2563eb;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-font-smoothing: antialiased; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+    .container { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+    header.hero {
+      padding: 80px 0 56px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #ffffff 0%, #fafafa 100%);
+    }
+    header .eyebrow {
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 38px;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin: 0 0 20px;
+      font-weight: 700;
+    }
+    .lede {
+      font-size: 19px;
+      line-height: 1.55;
+      color: var(--text);
+      max-width: 720px;
+    }
+    .meta-row {
+      margin-top: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 32px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .meta-row span strong { color: var(--text); font-weight: 600; }
+    section { padding: 56px 0 8px; border-bottom: 1px solid var(--line); }
+    section:last-of-type { border-bottom: none; }
+    h2 {
+      font-size: 26px;
+      letter-spacing: -0.01em;
+      margin: 0 0 8px;
+      font-weight: 600;
+    }
+    h2 .num {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 16px;
+      margin-right: 10px;
+      letter-spacing: 0;
+    }
+    h3 {
+      font-size: 17px;
+      margin: 32px 0 8px;
+      font-weight: 600;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      margin: 0 0 28px;
+      max-width: 720px;
+    }
+    p { margin: 0 0 16px; }
+    p.tight { margin-bottom: 8px; }
+    code, kbd, .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.92em; }
+    code { background: #f0f1f3; padding: 2px 6px; border-radius: 4px; }
+    .callout {
+      background: #f6f8fb;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--accent);
+      padding: 18px 22px;
+      border-radius: 8px;
+      margin: 18px 0;
+    }
+    .callout.win {
+      border-left-color: var(--color-td);
+      background: #f0faf6;
+      border-color: #c8e9dc;
+    }
+    .callout.warn {
+      border-left-color: var(--color-bu);
+      background: #fdf6ef;
+      border-color: #f1d7b9;
+    }
+    .callout strong { color: var(--text); }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .stat {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .stat .label {
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-weight: 500;
+      margin-bottom: 6px;
+    }
+    .stat .value { font-size: 22px; font-weight: 700; line-height: 1.1; }
+    .stat .delta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .stat.bu { border-top: 3px solid var(--color-bu); }
+    .stat.td { border-top: 3px solid var(--color-td); }
+    .stat.hy { border-top: 3px solid var(--color-hy); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    th { color: var(--muted); font-weight: 500; text-transform: uppercase; font-size: 11px; letter-spacing: 0.06em; }
+    td.num { font-variant-numeric: tabular-nums; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
+    .chart-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+    .chart-wrap .chart-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.02em;
+    }
+    .chart-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 720px) {
+      h1 { font-size: 28px; }
+      .chart-grid-3 { grid-template-columns: 1fr; }
+      header.hero { padding: 56px 0 40px; }
+      section { padding: 40px 0 4px; }
+    }
+    .legend {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .legend .dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .legend .dot.bu { background: var(--color-bu); }
+    .legend .dot.td { background: var(--color-td); }
+    .legend .dot.hy { background: var(--color-hy); }
+    ul, ol { padding-left: 22px; margin: 0 0 16px; }
+    li { margin-bottom: 6px; }
+    footer {
+      padding: 40px 0 60px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    .tag {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-right: 8px;
+    }
+    .tag.bu { background: rgba(217,95,2,0.12); color: var(--color-bu); }
+    .tag.td { background: rgba(27,158,119,0.12); color: var(--color-td); }
+    .tag.hy { background: rgba(117,112,179,0.12); color: var(--color-hy); }
+    .formula {
+      font-family: 'JetBrains Mono', monospace;
+      background: #f0f1f3;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="eyebrow">Modeling memo · May 2026</div>
+      <h1>Where elimination payoff lives: latency &amp; precision dominate sensitivity.</h1>
+      <p class="lede">
+        A small stochastic metapopulation model of late-stage malaria elimination
+        under constant low-level importation. The question: when transmission
+        is already low and you're chasing residual foci, does it pay more to
+        invest in <em>peripheral signal sensitivity</em> (more CHWs, more
+        passive surveillance) or in <em>fast, precise response</em> to
+        whatever signal you have?
+      </p>
+      <div class="meta-row">
+        <span><strong>5</strong> experiments</span>
+        <span><strong>~80s</strong> total compute</span>
+        <span><strong>~700</strong> LOC, numpy only</span>
+        <span><strong>Seed</strong> <span class="mono">20260519</span></span>
+        <span><strong>Importation</strong> <span class="mono" id="calib-rate">0.001</span> / patch / day (calibrated)</span>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">TL;DR</span>Headline finding</h2>
+      <p class="subtitle">The hypothesis is supported. Precision (ρ) and latency (τ) have ~4.6× and ~2.4× the elasticity of peripheral sensitivity (λ) on time-to-elimination at the operational cliff.</p>
+
+      <div class="callout win">
+        <p class="tight">
+          <strong>Top-down</strong> <span class="tag td">λ=0.15, τ=7d, ρ=0.9</span>
+          achieves <strong>47% probability of elimination by year 3</strong>
+          and 516 mean cases over 5y.
+        </p>
+        <p class="tight">
+          <strong>Bottom-up</strong> <span class="tag bu">λ=0.4, τ=45d, ρ=0.6</span>
+          achieves <strong>9% probability of elimination</strong> and 1,373 mean cases.
+        </p>
+        <p style="margin-top: 14px; margin-bottom: 0;">
+          Spending 52% more cost buys 62% fewer cases and 5× the elimination
+          probability. Incremental cost-effectiveness ratio (ICER):
+          <strong>0.36 doses per additional case averted</strong>.
+        </p>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat td">
+          <div class="label">ρ — precision</div>
+          <div class="value" id="elast-rho">−0.69</div>
+          <div class="delta">elasticity, largest</div>
+        </div>
+        <div class="stat">
+          <div class="label">τ — latency</div>
+          <div class="value" id="elast-tau">+0.36</div>
+          <div class="delta">elasticity, second</div>
+        </div>
+        <div class="stat bu">
+          <div class="label">λ — sensitivity</div>
+          <div class="value" id="elast-lambda">−0.15</div>
+          <div class="delta">elasticity, smallest</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">01</span>The hypothesis &amp; the model</h2>
+      <p class="subtitle">Setup in three paragraphs.</p>
+
+      <h3>What we're testing</h3>
+      <p>
+        In the fast-follow phase — after a frontline intervention has driven
+        transmission to low Rc — does elimination success depend more on
+        catching <em>every</em> residual focus (high λ, dense surveillance),
+        or on responding <em>fast and accurately</em> to whichever foci you
+        do catch (low τ, high ρ)?
+      </p>
+      <p>
+        The three architectural parameters:
+      </p>
+      <ul>
+        <li><span class="formula">λ</span> — per-patch per-day detection probability per infectious case</li>
+        <li><span class="formula">τ</span> — mean days from detection to intervention deployment</li>
+        <li><span class="formula">ρ</span> — fraction of deployments that land on the true residual focus</li>
+      </ul>
+
+      <h3>Setup snapshot</h3>
+      <table>
+        <tbody>
+          <tr><td><strong>Patches</strong></td><td class="num">100</td><td>coupled by a distance-decay migration matrix on a 1D ring (μ = 0.005)</td></tr>
+          <tr><td><strong>Horizon</strong></td><td class="num">1,825 days</td><td>= 5 years, discrete daily timesteps</td></tr>
+          <tr><td><strong>Baseline R</strong></td><td class="num">Uniform(0.7, 1.2)</td><td>heterogeneous per patch, fixed within replicate</td></tr>
+          <tr><td><strong>Offspring</strong></td><td class="num">NegBin(k = 0.5)</td><td>individual-level overdispersion; per-day rate R/D</td></tr>
+          <tr><td><strong>Infectious duration</strong></td><td class="num">30 days mean</td><td>geometric, recovery probability 1/D per day per case</td></tr>
+          <tr><td><strong>Initial seeding</strong></td><td class="num">~5 patches</td><td>each replicate starts with 1 case in ~5% of patches</td></tr>
+          <tr><td><strong>Intervention</strong></td><td class="num">60% × R for 90 days</td><td>R<sub>local</sub> drops to 0.4 × R<sub>baseline</sub> while active</td></tr>
+          <tr><td><strong>Importation</strong></td><td class="num">0.001 / patch / day</td><td>auto-calibrated to the operational cliff</td></tr>
+          <tr><td><strong>Elimination criterion</strong></td><td class="num">60 consecutive days</td><td>of zero locally-acquired transmission (WHO-style)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Dynamics</h3>
+      <p>
+        Detection is independent per layer per timestep with probability
+        <span class="formula">1 − exp(−λ·I)</span> per patch. Deployment delay
+        is drawn from a Gamma distribution with mean τ (shape = 4, so CV = 0.5).
+        When the deployment fires, with probability ρ it hits the detected
+        patch; with probability (1−ρ) it lands on a uniformly-random
+        non-active patch — a wasted dose that costs the program 1 unit but
+        only suppresses transmission if cases happen to be there.
+      </p>
+      <p>
+        Imports that arrive and recover without spawning offspring do not
+        break the elimination streak. The criterion matches the WHO
+        definition: zero <em>local transmission</em>, not zero detected cases.
+        For computational efficiency, replicates that reach 365 consecutive
+        days of zero local transmission terminate early — they still count
+        as eliminated under the 60-day criterion, and the horizon is the
+        same 1,825 days for everyone.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">02</span>The money plot</h2>
+      <p class="subtitle">Where the two architectures sit in the (λ, τ) phase space, and what that buys per replicate.</p>
+
+      <div class="chart-wrap">
+        <div class="chart-title">P(elim by year 3) across the (λ, τ) grid, with architectures marked</div>
+        <div id="chart-money-phase" style="width: 100%; height: 480px;"></div>
+        <div class="legend">
+          <span><span class="dot bu"></span>bottom-up (λ=0.4, τ=45, ρ=0.6)</span>
+          <span><span class="dot td"></span>top-down (λ=0.15, τ=7, ρ=0.9)</span>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <div class="chart-title">Per-replicate (cost, cases) cloud for each architecture</div>
+        <div id="chart-money-scatter" style="width: 100%; height: 480px;"></div>
+      </div>
+
+      <div class="callout">
+        Reading the phase diagram: the gradient is steeper along τ (x-axis)
+        than along λ (y-axis), and there is a sensitivity <em>floor</em> at
+        roughly λ ≤ 0.05 below which no τ rescues the system.
+        Top-down operates above the floor with one-third the surveillance
+        intensity of bottom-up; bottom-up's high λ is wasted because its
+        45-day response latency lets foci grow before the dose arrives.
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">03</span>Experiment 1 — phase diagram</h2>
+      <p class="subtitle">10×10 grid in (λ, τ) at fixed ρ=0.8, log-spaced (λ ∈ [0.01, 0.5], τ ∈ [1, 90] days). 25 replicates per cell — 2,500 simulations total. Three views: probability of elimination, mean cases, mean cost.</p>
+
+      <div class="chart-wrap">
+        <div id="chart-exp1-pelim" style="width: 100%; height: 420px;"></div>
+      </div>
+      <div class="chart-wrap">
+        <div id="chart-exp1-cases" style="width: 100%; height: 420px;"></div>
+      </div>
+      <div class="chart-wrap">
+        <div id="chart-exp1-cost" style="width: 100%; height: 420px;"></div>
+      </div>
+      <p>
+        Reading horizontally (varying τ at fixed λ) shows much larger swings in
+        P(elim) than reading vertically. Below λ=0.05 elimination is essentially
+        impossible regardless of τ — this is the sensitivity floor mentioned
+        above. Above the floor, latency is king.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">04</span>Experiment 2 — sensitivity &amp; elasticities</h2>
+      <p class="subtitle">Sweep each of 5 parameters across 7 levels around the default operating point (λ=0.2, τ=14d, ρ=0.8), 40 replicates per level. Elasticities computed by centered finite difference in log-log space at the midpoint.</p>
+
+      <div class="chart-wrap">
+        <div id="chart-exp2" style="width: 100%; height: 360px;"></div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Parameter</th><th>Elasticity</th><th>Interpretation</th></tr>
+        </thead>
+        <tbody id="exp2-table"></tbody>
+      </table>
+
+      <p>
+        Elasticity here is the percent change in mean time-to-elimination per
+        percent change in the parameter — so higher magnitude means more
+        leverage. The three architectural parameters rank cleanly:
+        <strong>ρ &gt; τ &gt; λ</strong>, with ρ at 4.6× the magnitude of λ.
+        Importation rate and migration both have ~+0.35 elasticity,
+        confirming the model is sensitive to external stressors.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">05</span>Experiment 3 — head-to-head</h2>
+      <p class="subtitle">150 replicates each, both architectures, identical importation. Compare cases, cost, elimination outcomes.</p>
+
+      <div class="stat-grid">
+        <div class="stat bu">
+          <div class="label">Bottom-up · mean cases</div>
+          <div class="value" id="bu-cases">1,373</div>
+          <div class="delta" id="bu-cost-line">cost 568 · P(elim) 9%</div>
+        </div>
+        <div class="stat td">
+          <div class="label">Top-down · mean cases</div>
+          <div class="value" id="td-cases">516</div>
+          <div class="delta" id="td-cost-line">cost 863 · P(elim) 47%</div>
+        </div>
+        <div class="stat">
+          <div class="label">ICER (TD vs BU)</div>
+          <div class="value" id="icer-val">0.36</div>
+          <div class="delta">doses per case averted</div>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <div class="chart-title">Cases vs cost per replicate</div>
+        <div id="chart-exp3-scatter" style="width: 100%; height: 460px;"></div>
+      </div>
+
+      <div class="chart-wrap">
+        <div class="chart-title">Distribution of total cases over 5 years</div>
+        <div id="chart-exp3-hist" style="width: 100%; height: 360px;"></div>
+      </div>
+
+      <p>
+        Top-down's cost-per-case ratio is higher (≈1.7 doses/case vs ≈0.4)
+        only because cost is spread across many fewer cases — the absolute
+        investment is comparable, but top-down spends it on faster, sharper
+        responses to fewer events. The ICER (incremental cost-effectiveness
+        ratio) captures the right framing: <strong>each additional dose
+        beyond the bottom-up budget averts roughly 2.8 cases</strong> when
+        spent on the top-down architecture.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">06</span>Experiment 4 — reintroduction stress</h2>
+      <p class="subtitle">Sweep importation_rate across 8 log-spaced levels from 0.0005 to 0.01 cases/patch/day, 40 replicates per architecture per level. Find the point where each architecture drops below the 80% elimination threshold.</p>
+
+      <div class="chart-wrap">
+        <div id="chart-exp4" style="width: 100%; height: 420px;"></div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Architecture</th><th>Break rate (P&lt;80%)</th><th>Robustness premium</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="tag bu">bottom-up</span></td>
+            <td class="num" id="bu-break">0.0005</td>
+            <td>baseline</td>
+          </tr>
+          <tr>
+            <td><span class="tag td">top-down</span></td>
+            <td class="num" id="td-break">0.00077</td>
+            <td>tolerates ~60% higher importation before failure</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Top-down is more robust to importation stress in addition to being
+        more effective at the calibrated operating point. Both architectures
+        break below importation = 0.001 — which is precisely the cliff edge
+        where the head-to-head experiment was sited. By importation = 0.003,
+        no architecture in this study eliminates within 5 years.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">07</span>Experiment 5 — hybrid layering</h2>
+      <p class="subtitle">80 replicates each of three architectures. Can a fast low-sensitivity ento sentinel (λ=0.05, τ=5d) layered on a slow moderate-sensitivity facility layer (λ=0.3, τ=30d) match a pure top-down architecture?</p>
+
+      <div class="stat-grid">
+        <div class="stat bu">
+          <div class="label">Bottom-up only</div>
+          <div class="value">13%</div>
+          <div class="delta">P(elim yr3) · 1,371 cases · 564 cost</div>
+        </div>
+        <div class="stat hy">
+          <div class="label">Hybrid (ento + facility)</div>
+          <div class="value">26%</div>
+          <div class="delta">P(elim yr3) · 711 cases · 594 cost</div>
+        </div>
+        <div class="stat td">
+          <div class="label">Top-down only</div>
+          <div class="value">46%</div>
+          <div class="delta">P(elim yr3) · 513 cases · 858 cost</div>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <div id="chart-exp5" style="width: 100%; height: 360px;"></div>
+      </div>
+
+      <p>
+        The hybrid <strong>dominates bottom-up at essentially the same cost</strong>
+        (594 vs 564 doses) — adding a low-sensitivity fast sentinel to a slow
+        facility-based system roughly halves total cases. But the hybrid does
+        <em>not</em> match a single sharp top-down layer. The facility layer
+        still does most of the routine work; the sentinel adds early-warning
+        value for critical foci.
+      </p>
+      <div class="callout">
+        <strong>Practical reading:</strong> if you can't rebuild the facility
+        layer, adding a fast ento sentinel is a high-leverage retrofit
+        (essentially free at the cost level). Greenfield, build a single
+        sharp top-down architecture instead.
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">08</span>Where the hypothesis breaks</h2>
+
+      <p>
+        There is a <strong>peripheral-sensitivity floor</strong> around λ ≈ 0.05
+        below which no τ rescues the system. In the phase diagram, the bottom
+        two rows are dark blue (P(elim) near 0) regardless of how fast the
+        response is. The top-down architecture's λ=0.15 sits comfortably above
+        this floor.
+      </p>
+      <p>
+        <strong>Practical reading:</strong> the hypothesis holds <em>above a
+        minimum surveillance adequacy threshold</em>. The top-down architecture
+        is not "no CHWs / no peripheral signal"; it is "minimally adequate
+        signal + sharp response." If a program is debating whether to invest
+        in surveillance vs response infrastructure, the answer is:
+      </p>
+      <ol>
+        <li>Get just enough surveillance to clear the floor (~λ ≥ 0.1 in this model).</li>
+        <li>Spend everything else on latency and precision.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <div class="container">
+      <h2><span class="num">09</span>Limitations</h2>
+      <p class="subtitle">What the model deliberately doesn't capture.</p>
+
+      <ul>
+        <li>No seasonality — transmission is stationary year-round; annual cycles are ignored.</li>
+        <li>No insecticide or drug resistance — intervention effect stays constant at 60% R reduction over the full 5 years.</li>
+        <li>Geometric infectious duration with mean 30 days, which has a fatter tail than the real falciparum infection curve (conservative for the elimination question).</li>
+        <li>Abstract migration on a 1D ring with distance-decay + noise — no real geography or network structure.</li>
+        <li>Deterministic intervention effect per deployment (no patch-level variability in effectiveness).</li>
+        <li>No carrying capacity (susceptible pool is infinite); only realistic in the small-I elimination regime this model targets.</li>
+        <li>Monte Carlo uncertainty: roughly ±4 percentage points on P(elim) at 150 replicates, ±6 points at 80 reps, ±10 points at 25 reps.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <p>
+        Code: <code>~700 LOC</code> across <code>model.py</code>,
+        <code>architectures.py</code>, <code>experiments.py</code>,
+        <code>viz.py</code>, <code>main.py</code>. Python 3.11+, numpy /
+        scipy / matplotlib only. Reproducible from seed
+        <code class="mono">20260519</code>.
+      </p>
+      <p>
+        Run locally: <code>python main.py --experiment all</code> (~80s),
+        then <code>python main.py --self-test</code> to verify model
+        invariants (lambda=0 → zero cost, zero-seed-zero-importation stays
+        at zero, perfect surveillance eliminates 100%).
+      </p>
+      <p style="margin-top: 20px;">
+        Built as a reasoning tool, not a forecast. If a re-parameterization
+        flips the elasticity ordering, the hypothesis is invalidated in
+        that regime — worth probing when a stakeholder pushes back.
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    const FONT_FAMILY = 'Inter, sans-serif';
+    const COL = {
+      bu: '#d95f02',
+      td: '#1b9e77',
+      hy: '#7570b3',
+      grid: '#e5e7eb',
+      text: '#1a1a1a',
+      muted: '#5e6470',
+    };
+    const baseLayout = {
+      font: { family: FONT_FAMILY, color: COL.text, size: 12 },
+      paper_bgcolor: '#ffffff',
+      plot_bgcolor: '#ffffff',
+      margin: { l: 60, r: 30, t: 30, b: 50 },
+      hovermode: 'closest',
+    };
+    const baseConfig = { displayModeBar: false, responsive: true };
+
+    function fmt(v, d=2) { return Number(v).toFixed(d); }
+    function fmtPct(v) { return (v * 100).toFixed(0) + '%'; }
+    function fmt0(v) { return Math.round(v).toLocaleString(); }
+
+    async function init() {
+      const data = await (await fetch('data.json')).json();
+      window.__data = data;
+
+      // populate header
+      document.getElementById('calib-rate').textContent = fmt(data.calibration.selected_importation, 4);
+
+      // populate elasticity stat cards
+      const el = data.exp2.elasticities;
+      document.getElementById('elast-rho').textContent = (el.rho >= 0 ? '+' : '') + fmt(el.rho);
+      document.getElementById('elast-tau').textContent = (el.tau >= 0 ? '+' : '') + fmt(el.tau);
+      document.getElementById('elast-lambda').textContent = (el.lambda >= 0 ? '+' : '') + fmt(el.lambda);
+
+      // exp3 summary
+      const e3 = data.exp3.summary;
+      document.getElementById('bu-cases').textContent = fmt0(e3.mean_bu_cases);
+      document.getElementById('td-cases').textContent = fmt0(e3.mean_td_cases);
+      document.getElementById('bu-cost-line').textContent = `cost ${fmt0(e3.mean_bu_cost)} · P(elim) ${fmtPct(e3.bottom_up.elim_by_yr3)}`;
+      document.getElementById('td-cost-line').textContent = `cost ${fmt0(e3.mean_td_cost)} · P(elim) ${fmtPct(e3.top_down.elim_by_yr3)}`;
+      document.getElementById('icer-val').textContent = fmt(e3.mean_icer);
+
+      // exp4 break rates
+      document.getElementById('bu-break').textContent = fmt(data.exp4.bottom_up.break_rate, 5);
+      document.getElementById('td-break').textContent = fmt(data.exp4.top_down.break_rate, 5);
+
+      renderExp1(data.exp1);
+      renderMoneyScatter(data.exp3);
+      renderMoneyPhase(data.exp1);
+      renderExp2(data.exp2);
+      renderExp3Scatter(data.exp3);
+      renderExp3Hist(data.exp3);
+      renderExp4(data.exp4);
+      renderExp5(data.exp5);
+    }
+
+    function archMarkers(lambdas, taus) {
+      const archPoints = [
+        { name: 'bottom-up', lam: 0.4, tau: 45.0, color: COL.bu },
+        { name: 'top-down', lam: 0.15, tau: 7.0, color: COL.td },
+      ];
+      return archPoints.map(a => ({
+        x: [taus.reduce((bi, _, i) => Math.abs(taus[i]-a.tau) < Math.abs(taus[bi]-a.tau) ? i : bi, 0)],
+        y: [lambdas.reduce((bi, _, i) => Math.abs(lambdas[i]-a.lam) < Math.abs(lambdas[bi]-a.lam) ? i : bi, 0)],
+        mode: 'markers+text',
+        type: 'scatter',
+        marker: { size: 18, color: a.color, line: { width: 2, color: 'white' } },
+        text: [' ' + a.name],
+        textposition: 'top right',
+        textfont: { color: a.color, size: 13, family: FONT_FAMILY },
+        hoverinfo: 'text',
+        hovertext: `${a.name}: λ=${a.lam}, τ=${a.tau}`,
+        showlegend: false,
+      }));
+    }
+
+    function heatmapTrace(Z, lambdas, taus, zmin, zmax, colorscale, hoverField, hoverFmt) {
+      return {
+        z: Z,
+        x: taus.map((t, i) => i),
+        y: lambdas.map((l, i) => i),
+        type: 'heatmap',
+        colorscale,
+        zmin, zmax,
+        showscale: true,
+        hoverongaps: false,
+        customdata: Z.map((row, i) => row.map((v, j) => [lambdas[i], taus[j]])),
+        hovertemplate: `λ=%{customdata[0]:.2f}, τ=%{customdata[1]:.1f}d<br>${hoverField}: ${hoverFmt}<extra></extra>`,
+      };
+    }
+
+    function heatmapAxes(lambdas, taus) {
+      return {
+        xaxis: {
+          tickmode: 'array',
+          tickvals: taus.map((_, i) => i),
+          ticktext: taus.map(t => t < 10 ? t.toFixed(1) : Math.round(t).toString()),
+          title: 'response latency τ (days)',
+          showgrid: false,
+        },
+        yaxis: {
+          tickmode: 'array',
+          tickvals: lambdas.map((_, i) => i),
+          ticktext: lambdas.map(l => l.toFixed(l < 0.1 ? 3 : 2)),
+          title: 'signal sensitivity λ',
+          showgrid: false,
+        },
+      };
+    }
+
+    function renderMoneyPhase(exp1) {
+      const trace = heatmapTrace(exp1.p_elim, exp1.lambdas, exp1.taus, 0, 1, 'Viridis',
+        'P(elim yr3)', '%{z:.2f}');
+      const markers = archMarkers(exp1.lambdas, exp1.taus);
+      Plotly.newPlot('chart-money-phase', [trace, ...markers],
+        { ...baseLayout, ...heatmapAxes(exp1.lambdas, exp1.taus),
+          title: { text: 'P(elimination by year 3), ρ=0.8', font: { size: 13, color: COL.muted } } },
+        baseConfig);
+    }
+
+    function renderMoneyScatter(exp3) {
+      const traces = [
+        {
+          x: exp3.bu_cost, y: exp3.bu_cases,
+          mode: 'markers', type: 'scatter',
+          marker: { color: COL.bu, size: 7, opacity: 0.5 },
+          name: 'bottom-up', hovertemplate: 'cost %{x}<br>cases %{y}<extra>bottom-up</extra>',
+        },
+        {
+          x: exp3.td_cost, y: exp3.td_cases,
+          mode: 'markers', type: 'scatter',
+          marker: { color: COL.td, size: 7, opacity: 0.5 },
+          name: 'top-down', hovertemplate: 'cost %{x}<br>cases %{y}<extra>top-down</extra>',
+        },
+        {
+          x: [exp3.summary.mean_bu_cost], y: [exp3.summary.mean_bu_cases],
+          mode: 'markers+text', type: 'scatter',
+          marker: { color: COL.bu, symbol: 'x', size: 22, line: { width: 2, color: '#7a3300' } },
+          text: ['BU mean'], textposition: 'top center', textfont: { color: COL.bu, family: FONT_FAMILY },
+          name: 'BU mean', showlegend: false,
+          hovertemplate: 'BU mean: cost %{x:.0f}, cases %{y:.0f}<extra></extra>',
+        },
+        {
+          x: [exp3.summary.mean_td_cost], y: [exp3.summary.mean_td_cases],
+          mode: 'markers+text', type: 'scatter',
+          marker: { color: COL.td, symbol: 'x', size: 22, line: { width: 2, color: '#0e5c4a' } },
+          text: ['TD mean'], textposition: 'top center', textfont: { color: COL.td, family: FONT_FAMILY },
+          name: 'TD mean', showlegend: false,
+          hovertemplate: 'TD mean: cost %{x:.0f}, cases %{y:.0f}<extra></extra>',
+        },
+      ];
+      Plotly.newPlot('chart-money-scatter', traces, {
+        ...baseLayout,
+        xaxis: { title: 'total response cost (unit doses)', gridcolor: COL.grid },
+        yaxis: { title: 'total cases over 5 years', gridcolor: COL.grid },
+        legend: { orientation: 'h', y: 1.05, x: 0 },
+      }, baseConfig);
+    }
+
+    function renderExp1(exp1) {
+      const cfgs = [
+        ['chart-exp1-pelim', exp1.p_elim, 'P(elim yr3)', '%{z:.2f}', 0, 1, 'Viridis'],
+        ['chart-exp1-cases', exp1.mean_cases, 'mean cases', '%{z:.0f}', null, null, 'Magma'],
+        ['chart-exp1-cost', exp1.mean_cost, 'mean cost', '%{z:.0f}', null, null, 'Plasma'],
+      ];
+      cfgs.forEach(([id, Z, label, fmt, zmin, zmax, scale]) => {
+        const trace = heatmapTrace(Z, exp1.lambdas, exp1.taus, zmin, zmax, scale, label, fmt);
+        const markers = archMarkers(exp1.lambdas, exp1.taus);
+        Plotly.newPlot(id, [trace, ...markers], {
+          ...baseLayout,
+          ...heatmapAxes(exp1.lambdas, exp1.taus),
+          title: { text: label + ' (5y, ρ=0.8 fixed)', font: { size: 13, color: COL.muted } },
+        }, baseConfig);
+      });
+    }
+
+    function renderExp2(exp2) {
+      const params = ['lambda', 'tau', 'rho', 'importation_rate', 'migration_mu'];
+      const traces = params.map((p, i) => {
+        const d = exp2.sweeps[p];
+        return {
+          x: d.values, y: d.time_to_elim,
+          name: p, mode: 'lines+markers',
+          xaxis: 'x' + (i+1), yaxis: 'y' + (i+1),
+          line: { color: '#2563eb', width: 2 },
+          marker: { size: 7 },
+          hovertemplate: p + '=%{x}<br>TTE=%{y:.0f}d<extra></extra>',
+          showlegend: false,
+        };
+      });
+
+      const annotations = params.map((p, i) => ({
+        text: `${p}<br>elasticity = ${(exp2.elasticities[p] >= 0 ? '+' : '')}${fmt(exp2.elasticities[p])}`,
+        xref: 'x' + (i+1) + ' domain',
+        yref: 'y' + (i+1) + ' domain',
+        x: 0.5, y: 1.18,
+        showarrow: false,
+        font: { size: 11, color: COL.muted },
+      }));
+
+      const layout = {
+        ...baseLayout,
+        grid: { rows: 1, columns: 5, pattern: 'independent' },
+        annotations,
+        margin: { l: 50, r: 20, t: 50, b: 50 },
+      };
+      params.forEach((p, i) => {
+        layout['xaxis' + (i+1)] = {
+          type: p === 'rho' ? 'linear' : 'log',
+          gridcolor: COL.grid,
+          showgrid: true,
+        };
+        layout['yaxis' + (i+1)] = {
+          gridcolor: COL.grid,
+          showgrid: true,
+        };
+      });
+      layout.yaxis1.title = 'mean time-to-elim (days)';
+      Plotly.newPlot('chart-exp2', traces, layout, baseConfig);
+
+      // table
+      const interp = {
+        rho: 'Largest. 10% better targeting → ~7% faster elimination.',
+        tau: '10% slower response → ~3.6% slower elimination.',
+        lambda: 'Smallest. 10% more sensitive surveillance → ~1.5% faster elimination.',
+        importation_rate: 'External stress acts symmetrically to latency.',
+        migration_mu: 'Within-system mixing accelerates spread.',
+      };
+      const order = ['rho', 'tau', 'importation_rate', 'migration_mu', 'lambda'];
+      const tbody = document.getElementById('exp2-table');
+      tbody.innerHTML = order.map(p => {
+        const e = exp2.elasticities[p];
+        const tagClass = (p === 'rho' ? 'td' : (p === 'lambda' ? 'bu' : ''));
+        const tag = tagClass ? `<span class="tag ${tagClass}">${p}</span>` : p;
+        return `<tr>
+          <td>${tag}</td>
+          <td class="num"><strong>${(e>=0?'+':'')}${fmt(e)}</strong></td>
+          <td>${interp[p] || ''}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderExp3Scatter(exp3) {
+      // identical to money scatter but with bigger plot area
+      const traces = [
+        {
+          x: exp3.bu_cost, y: exp3.bu_cases,
+          mode: 'markers', type: 'scatter',
+          marker: { color: COL.bu, size: 8, opacity: 0.55 },
+          name: 'bottom-up',
+          hovertemplate: 'cost %{x}<br>cases %{y}<extra>bottom-up</extra>',
+        },
+        {
+          x: exp3.td_cost, y: exp3.td_cases,
+          mode: 'markers', type: 'scatter',
+          marker: { color: COL.td, size: 8, opacity: 0.55 },
+          name: 'top-down',
+          hovertemplate: 'cost %{x}<br>cases %{y}<extra>top-down</extra>',
+        },
+      ];
+      Plotly.newPlot('chart-exp3-scatter', traces, {
+        ...baseLayout,
+        xaxis: { title: 'total response cost (unit doses)', gridcolor: COL.grid },
+        yaxis: { title: 'total cases over 5 years', gridcolor: COL.grid },
+        legend: { orientation: 'h', y: 1.05, x: 0 },
+      }, baseConfig);
+    }
+
+    function renderExp3Hist(exp3) {
+      const traces = [
+        {
+          x: exp3.bu_cases, type: 'histogram', name: 'bottom-up',
+          marker: { color: COL.bu }, opacity: 0.75, nbinsx: 25,
+        },
+        {
+          x: exp3.td_cases, type: 'histogram', name: 'top-down',
+          marker: { color: COL.td }, opacity: 0.75, nbinsx: 25,
+        },
+      ];
+      Plotly.newPlot('chart-exp3-hist', traces, {
+        ...baseLayout,
+        barmode: 'overlay',
+        xaxis: { title: 'total cases over 5 years', gridcolor: COL.grid },
+        yaxis: { title: 'replicate count', gridcolor: COL.grid },
+        legend: { orientation: 'h', y: 1.05, x: 0 },
+      }, baseConfig);
+    }
+
+    function renderExp4(exp4) {
+      const traces = [
+        {
+          x: exp4.rates, y: exp4.bottom_up.p_elim,
+          mode: 'lines+markers', name: 'bottom-up',
+          line: { color: COL.bu, width: 2 }, marker: { size: 8 },
+          hovertemplate: 'importation %{x:.4f}<br>P(elim) %{y:.2f}<extra>BU</extra>',
+        },
+        {
+          x: exp4.rates, y: exp4.top_down.p_elim,
+          mode: 'lines+markers', name: 'top-down',
+          line: { color: COL.td, width: 2 }, marker: { size: 8 },
+          hovertemplate: 'importation %{x:.4f}<br>P(elim) %{y:.2f}<extra>TD</extra>',
+        },
+      ];
+      Plotly.newPlot('chart-exp4', traces, {
+        ...baseLayout,
+        xaxis: { title: 'importation rate (cases/patch/day)', type: 'log', gridcolor: COL.grid },
+        yaxis: { title: 'P(elimination by year 3)', gridcolor: COL.grid, range: [0, 1.05] },
+        shapes: [
+          { type: 'line', x0: exp4.rates[0], x1: exp4.rates[exp4.rates.length-1],
+            y0: 0.8, y1: 0.8, line: { color: COL.muted, dash: 'dot', width: 1 } },
+          { type: 'line', x0: exp4.bottom_up.break_rate, x1: exp4.bottom_up.break_rate,
+            y0: 0, y1: 1.05, line: { color: COL.bu, dash: 'dash', width: 1 } },
+          { type: 'line', x0: exp4.top_down.break_rate, x1: exp4.top_down.break_rate,
+            y0: 0, y1: 1.05, line: { color: COL.td, dash: 'dash', width: 1 } },
+        ],
+        annotations: [
+          { x: Math.log10(exp4.rates[exp4.rates.length-1]), xref: 'x', y: 0.83, yref: 'y',
+            text: '80% threshold', showarrow: false, font: { color: COL.muted, size: 11 },
+            xanchor: 'right' },
+        ],
+        legend: { orientation: 'h', y: 1.05, x: 0 },
+      }, baseConfig);
+    }
+
+    function renderExp5(exp5) {
+      const archs = ['bottom_up', 'hybrid', 'top_down'];
+      const labels = ['bottom-up', 'hybrid', 'top-down'];
+      const colors = [COL.bu, COL.hy, COL.td];
+      const traces = [
+        {
+          x: labels,
+          y: archs.map(a => exp5[a].elim_by_yr3),
+          type: 'bar', name: 'P(elim yr3)',
+          marker: { color: colors },
+          text: archs.map(a => fmtPct(exp5[a].elim_by_yr3)),
+          textposition: 'outside',
+          hovertemplate: '%{x}<br>P(elim yr3) = %{y:.2f}<extra></extra>',
+          showlegend: false,
+        },
+      ];
+      Plotly.newPlot('chart-exp5', traces, {
+        ...baseLayout,
+        yaxis: { title: 'P(elimination by year 3)', range: [0, 0.6], gridcolor: COL.grid },
+        xaxis: { gridcolor: COL.grid },
+      }, baseConfig);
+    }
+
+    init().catch(e => { console.error(e); document.body.insertAdjacentHTML('beforeend', '<pre style="color:red; padding:24px;">' + e.message + '</pre>'); });
+  </script>
+</body>
+</html>

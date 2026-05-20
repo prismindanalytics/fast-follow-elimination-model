@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+venv/
+.idea/
+.vscode/
+*.swp
+.env
+.env.local
+
+# Wrangler local state
+site/.wrangler/
+site/node_modules/

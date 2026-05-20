@@ -1,0 +1,23 @@
+{
+  "bottom_up": {
+    "time_to_elim": 1659.875,
+    "total_cases": 1370.8625,
+    "total_cost": 563.7625,
+    "elim_by_yr3": 0.125,
+    "sustained": 0.0
+  },
+  "top_down": {
+    "time_to_elim": 1110.1375,
+    "total_cases": 513.2,
+    "total_cost": 858.425,
+    "elim_by_yr3": 0.4625,
+    "sustained": 0.0
+  },
+  "hybrid": {
+    "time_to_elim": 1433.1375,
+    "total_cases": 711.1,
+    "total_cost": 594.3375,
+    "elim_by_yr3": 0.2625,
+    "sustained": 0.0
+  }
+}
